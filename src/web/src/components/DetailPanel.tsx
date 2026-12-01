@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { api, type ActivityDetail, type CurvePoint, type SeriesPoint } from '../api'
 import { feedDate, fmtHShort, fmtInt, kmToUnit } from '../format'
 import { loc } from '../localization'
@@ -54,14 +54,35 @@ const navBtn: React.CSSProperties = {
   background: 'var(--chip)', border: '1px solid var(--border-chip)', borderRadius: 9, cursor: 'pointer', color: 'var(--legend)',
 }
 
-function StatCard({ label, value, unit }: { label: string; value: string | number; unit: string }) {
+function StatCard({
+  label,
+  value,
+  unit,
+  sub,
+  span,
+}: {
+  label: string
+  value: string | number
+  unit: string
+  sub?: React.ReactNode
+  span?: number
+}) {
   return (
-    <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '11px 11px 10px' }}>
+    <div
+      style={{
+        background: 'var(--card)',
+        border: '1px solid var(--border)',
+        borderRadius: 12,
+        padding: '11px 11px 10px',
+        gridColumn: span ? `span ${span}` : undefined,
+      }}
+    >
       <div style={{ fontSize: 9.5, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 5 }}>{label}</div>
       <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 16, fontWeight: 600, color: 'var(--text-strong)' }}>
         {value}
         {unit && <span style={{ fontSize: 10, color: 'var(--muted)', marginLeft: 2 }}>{unit}</span>}
       </div>
+      {sub && <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 4, fontFamily: "'JetBrains Mono',monospace" }}>{sub}</div>}
     </div>
   )
 }
@@ -89,6 +110,10 @@ export default function DetailPanel({ id, units, onClose, onPrev, onNext }: Prop
   const spd = (kmh: number) => Math.round(kmToUnit(kmh, units))
   const effFactor = units === 'mi' ? 1.60934 : 1
   const speedUnit = units === 'mi' ? 'mph' : 'km/h'
+  const tempUnit = units === 'mi' ? '°F' : '°C'
+  const tempFormatted = (c: number) => (units === 'mi' ? ((c * 9) / 5 + 32).toFixed(1) : c.toFixed(1))
+  const elevUnit = units === 'mi' ? 'ft' : 'm'
+  const elevVal = (m: number) => Math.round(units === 'mi' ? m * 3.28084 : m)
 
   let badge = ''
   let badgeColor = '#7d9bf0'
@@ -148,21 +173,104 @@ export default function DetailPanel({ id, units, onClose, onPrev, onNext }: Prop
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 9, marginBottom: 14 }}>
               {isCharge ? (
                 <>
-                  <StatCard label={loc('energy')} value={`+${d.kWh}`} unit="kWh" />
-                  <StatCard label={loc('duration')} value={fmtHShort(d.durMin)} unit="" />
-                  <StatCard label={loc('rangeAdded')} value={fmtInt(kmToUnit(d.rangeAddedKm ?? 0, units))} unit={units} />
-                  <StatCard label={loc('peak')} value={Math.round(d.peakKw ?? 0)} unit="kW" />
-                  <StatCard label={loc('average')} value={Math.round(d.avgKw ?? 0)} unit="kW" />
-                  <StatCard label={loc('minimum')} value={Math.round(d.minKw ?? 0)} unit="kW" />
+                  {(() => {
+                    const lossKwh = d.energyUsed != null && d.energyUsed > (d.kWh ?? 0) ? d.energyUsed - (d.kWh ?? 0) : null
+                    let supplyVal: string | number = '—'
+                    let supplyUnit = ''
+                    const supplySubParts: string[] = []
+                    if (d.fastCharger) {
+                      supplyVal = d.chargerBrand || 'DC'
+                      supplyUnit = d.chargerType || 'Fast'
+                      if (d.batteryHeater) supplySubParts.push(loc('heated'))
+                    } else if (d.chargerVoltage) {
+                      supplyVal = d.chargerVoltage
+                      supplyUnit = 'V'
+                      if (d.chargerCurrent) supplySubParts.push(`${d.chargerCurrent} A`)
+                      if (d.chargerPhases) supplySubParts.push(`${d.chargerPhases}P`)
+                      if (d.batteryHeater) supplySubParts.push(loc('heated'))
+                    }
+
+                    return (
+                      <>
+                        {/* Row 1: Session */}
+                        <StatCard label={loc('energy')} value={`+${d.kWh}`} unit="kWh" />
+                        <StatCard label={loc('duration')} value={fmtHShort(d.durMin)} unit="" />
+                        <StatCard label={loc('rangeAdded')} value={fmtInt(kmToUnit(d.rangeAddedKm ?? 0, units))} unit={units} />
+                        {/* Row 2: Power & Supply */}
+                        <StatCard label={loc('peak')} value={Math.round(d.peakKw ?? 0)} unit="kW" />
+                        <StatCard label={loc('average')} value={Math.round(d.avgKw ?? 0)} unit="kW" />
+                        <StatCard
+                          label={loc('supply')}
+                          value={supplyVal}
+                          unit={supplyUnit}
+                          sub={
+                            supplySubParts.length > 0 ? (
+                              <span style={{ color: d.batteryHeater ? '#ffb74d' : '#7d9bf0' }}>
+                                {supplySubParts.join(' · ')}
+                              </span>
+                            ) : undefined
+                          }
+                        />
+                        {/* Row 3: Efficiency & Ambient */}
+                        <StatCard
+                          label={loc('wallDrawn')}
+                          value={d.energyUsed != null ? d.energyUsed.toFixed(1) : '—'}
+                          unit={d.energyUsed != null ? 'kWh' : ''}
+                          sub={
+                            lossKwh != null && lossKwh > 0.05 ? (
+                              <span style={{ color: 'var(--muted-2)' }}>
+                                -{lossKwh.toFixed(1)} kWh {loc('loss')}
+                              </span>
+                            ) : undefined
+                          }
+                        />
+                        <StatCard label={loc('chargerEff')} value={d.chargerEff != null ? `${d.chargerEff}` : '—'} unit={d.chargerEff != null ? '%' : ''} />
+                        <StatCard label={loc('outsideTemp')} value={d.outsideTemp != null ? tempFormatted(d.outsideTemp) : '—'} unit={d.outsideTemp != null ? tempUnit : ''} />
+                        {/* Row 4: Cost (when logged in TeslaMate) */}
+                        {d.cost != null && (
+                          <>
+                            <StatCard label={loc('cost')} value={d.cost.toFixed(2)} unit="" />
+                            <StatCard label={loc('gridRate')} value={d.ratePerKwh != null ? d.ratePerKwh.toFixed(3) : '—'} unit={d.ratePerKwh != null ? '/kWh' : ''} />
+                            <StatCard label={loc('minimum')} value={Math.round(d.minKw ?? 0)} unit="kW" />
+                          </>
+                        )}
+                      </>
+                    )
+                  })()}
                 </>
               ) : (
                 <>
                   <StatCard label={loc('distance')} value={dist(d.km ?? 0)} unit={units} />
                   <StatCard label={loc('duration')} value={fmtHShort(d.durMin)} unit="" />
+                  <StatCard label={loc('energy')} value={d.kWh} unit="kWh" />
                   <StatCard label={loc('averageSpeed')} value={spd(d.avgKmh ?? 0)} unit={speedUnit} />
                   <StatCard label={loc('topSpeed')} value={spd(d.maxKmh ?? 0)} unit={speedUnit} />
-                  <StatCard label={loc('energy')} value={d.kWh} unit="kWh" />
                   <StatCard label={loc('efficiency')} value={Math.round((d.effWhKm ?? 0) * effFactor)} unit={`Wh/${units}`} />
+                  <StatCard
+                    label={loc('outsideTemp')}
+                    value={d.outsideTemp != null ? tempFormatted(d.outsideTemp) : '—'}
+                    unit={d.outsideTemp != null ? tempUnit : ''}
+                  />
+                  <StatCard
+                    label={loc('elevation')}
+                    value={d.ascent != null && d.descent != null ? `▲ ${elevVal(d.ascent)} · ▼ ${elevVal(d.descent)}` : '—'}
+                    unit={d.ascent != null && d.descent != null ? elevUnit : ''}
+                    sub={
+                      d.ascent != null && d.descent != null ? (
+                        <span>
+                          <span style={{ color: d.ascent - d.descent > 0 ? '#ffb74d' : d.ascent - d.descent < 0 ? '#3ecf8e' : 'var(--muted)' }}>
+                            {loc('net')}: {d.ascent - d.descent > 0 ? '+' : ''}{elevVal(d.ascent - d.descent)} {elevUnit}
+                          </span>
+                          {d.descent > 0 && (
+                            <span style={{ marginLeft: 8, color: '#3ecf8e' }}>
+                              · ~{(d.descent * 0.004).toFixed(1)} kWh {loc('regen')}
+                            </span>
+                          )}
+                        </span>
+                      ) : undefined
+                    }
+                    span={2}
+                  />
                 </>
               )}
             </div>

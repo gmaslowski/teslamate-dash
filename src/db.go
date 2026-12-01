@@ -264,7 +264,10 @@ SELECT d.id, d.start_date, COALESCE(d.distance,0)::float8, COALESCE(d.duration_m
        COALESCE(sg.name, sa.city, sa.name, 'Unknown'),
        COALESCE(eg.name, ea.city, ea.name, 'Unknown'),
        COALESCE(sp.battery_level, 0), COALESCE(ep.battery_level, 0),
-       (GREATEST(0, COALESCE(d.start_ideal_range_km - d.end_ideal_range_km, 0)) * COALESCE(cr.efficiency, 0))::float8
+       (GREATEST(0, COALESCE(d.start_ideal_range_km - d.end_ideal_range_km, 0)) * COALESCE(cr.efficiency, 0))::float8,
+       d.outside_temp_avg::float8,
+       d.ascent::float8,
+       d.descent::float8
 FROM drives d
 LEFT JOIN geofences sg ON sg.id = d.start_geofence_id
 LEFT JOIN geofences eg ON eg.id = d.end_geofence_id
@@ -290,9 +293,10 @@ LIMIT $5`
 		var id, durMin, socStart, socEnd int
 		var start time.Time
 		var km, speedMax, kwh float64
+		var outsideTemp, ascent, descent *float64
 		var from, to string
 		if err := rows.Scan(&id, &start, &km, &durMin, &speedMax, &from, &to,
-			&socStart, &socEnd, &kwh); err != nil {
+			&socStart, &socEnd, &kwh, &outsideTemp, &ascent, &descent); err != nil {
 			return nil, nil, err
 		}
 		aid := fmt.Sprintf("d%d", id)
@@ -305,7 +309,8 @@ LIMIT $5`
 			Date:  start, Km: km,
 			DurMin: durMin, SocStart: socStart, SocEnd: socEnd,
 			KWh: math.Round(kwh*10) / 10, AvgKmh: avgSpeedKmh(km, durMin), MaxKmh: speedMax,
-			EffWhKm: efficiencyWhKm(kwh, km),
+			EffWhKm:     efficiencyWhKm(kwh, km),
+			OutsideTemp: outsideTemp, Ascent: ascent, Descent: descent,
 		})
 	}
 	return out, ids, rows.Err()
@@ -319,7 +324,9 @@ SELECT c.id, c.start_date, COALESCE(c.charge_energy_added,0)::float8, COALESCE(c
        COALESCE((SELECT max(ch.charger_power) FROM charges ch WHERE ch.charging_process_id = c.id), 0)::float8 AS peak,
        g.name, a.name, a.city,
        COALESCE(p.longitude, g.longitude, a.longitude, 0)::float8,
-       COALESCE(p.latitude, g.latitude, a.latitude, 0)::float8
+       COALESCE(p.latitude, g.latitude, a.latitude, 0)::float8,
+       c.cost::float8,
+       c.outside_temp_avg::float8
 FROM charging_processes c
 LEFT JOIN geofences g ON g.id = c.geofence_id
 LEFT JOIN addresses a ON a.id = c.address_id
@@ -342,11 +349,17 @@ LIMIT $5`
 		var kwh, peakKw, lng, lat float64
 		var fast bool
 		var geofence, addrName, city *string
+		var cost, outsideTemp *float64
 		if err := rows.Scan(&id, &start, &kwh, &durMin, &socStart, &socEnd, &fast, &peakKw,
-			&geofence, &addrName, &city, &lng, &lat); err != nil {
+			&geofence, &addrName, &city, &lng, &lat, &cost, &outsideTemp); err != nil {
 			return nil, err
 		}
 		category, title := classifyCharge(fast, geofence, addrName, city)
+		var costVal *float64
+		if cost != nil && *cost >= 0 {
+			c := math.Round(*cost*100) / 100
+			costVal = &c
+		}
 		out = append(out, Activity{
 			ID: fmt.Sprintf("c%d", id), Kind: "charge", Category: category,
 			Title: title,
@@ -355,6 +368,7 @@ LIMIT $5`
 			Date:  start, Pt: []float64{lng, lat},
 			DurMin: durMin, SocStart: socStart, SocEnd: socEnd,
 			KWh: math.Round(kwh*10) / 10, PeakKw: peakKw,
+			Cost: costVal, OutsideTemp: outsideTemp,
 		})
 	}
 	return out, rows.Err()
@@ -491,17 +505,71 @@ SELECT COALESCE(max(ch.charger_power),0)::float8,
        COALESCE(min(ch.charger_power),0)::float8,
        (SELECT GREATEST(0, COALESCE(cp.end_rated_range_km - cp.start_rated_range_km,
                                     cp.end_ideal_range_km - cp.start_ideal_range_km, 0))::float8
-          FROM charging_processes cp WHERE cp.id = $1)
+          FROM charging_processes cp WHERE cp.id = $1),
+       (SELECT cp.charge_energy_used::float8 FROM charging_processes cp WHERE cp.id = $1),
+       (SELECT cp.charge_energy_added::float8 FROM charging_processes cp WHERE cp.id = $1),
+       COALESCE(max(ch.charger_voltage), 0)::int,
+       COALESCE(max(ch.charger_actual_current), 0)::int,
+       COALESCE(max(ch.charger_phases), 0)::int,
+       COALESCE(bool_or(ch.fast_charger_present), false),
+       COALESCE(max(NULLIF(NULLIF(ch.fast_charger_brand, '<invalid>'), '')), ''),
+       COALESCE(max(NULLIF(NULLIF(ch.fast_charger_type, '<invalid>'), '')), ''),
+       COALESCE(bool_or(ch.battery_heater), false)
 FROM charges ch
 WHERE ch.charging_process_id = $1 AND ch.charger_power > 0`
 	var peak, avg, min, rangeAdded float64
-	if err := d.pool.QueryRow(ctx, qAgg, cpID).Scan(&peak, &avg, &min, &rangeAdded); err != nil {
+	var energyUsed, energyAdded *float64
+	var volt, curr, phases int
+	var fast, heater bool
+	var brand, ctype string
+	if err := d.pool.QueryRow(ctx, qAgg, cpID).Scan(
+		&peak, &avg, &min, &rangeAdded, &energyUsed, &energyAdded,
+		&volt, &curr, &phases, &fast, &brand, &ctype, &heater,
+	); err != nil {
 		return err
 	}
 	det.PeakKw = peak
 	det.AvgKw = math.Round(avg)
 	det.MinKw = min
 	det.RangeAddedKm = math.Round(rangeAdded)
+	det.FastCharger = fast
+	det.ChargerBrand = brand
+	det.ChargerType = ctype
+	det.BatteryHeater = heater
+	if !fast {
+		if volt > 0 {
+			v := volt
+			det.ChargerVoltage = &v
+		}
+		if curr > 0 {
+			c := curr
+			det.ChargerCurrent = &c
+		}
+		if phases > 0 {
+			p := phases
+			det.ChargerPhases = &p
+		}
+	}
+	if energyUsed != nil && *energyUsed > 0 {
+		eu := math.Round(*energyUsed*10) / 10
+		det.EnergyUsed = &eu
+		if energyAdded != nil && *energyAdded > 0 {
+			eff := math.Round((*energyAdded / *energyUsed)*1000) / 10
+			det.ChargerEff = &eff
+		}
+	}
+	if det.Cost != nil {
+		var denom float64
+		if energyUsed != nil && *energyUsed > 0 {
+			denom = *energyUsed
+		} else if energyAdded != nil && *energyAdded > 0 {
+			denom = *energyAdded
+		}
+		if denom > 0 {
+			rate := math.Round((*det.Cost/denom)*1000) / 1000
+			det.RatePerKwh = &rate
+		}
+	}
 	return nil
 }
 

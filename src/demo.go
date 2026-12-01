@@ -309,6 +309,14 @@ func (s *demoStore) Detail(ctx context.Context, id string) (*Detail, error) {
 		det.AvgKw = math.Round(sum / float64(len(det.Curve)))
 		det.MinKw = minKw
 		det.RangeAddedKm = math.Round(c.kwh / 0.155)
+		eff := 92.0
+		used := math.Round((c.kwh/0.92)*10) / 10
+		det.EnergyUsed = &used
+		det.ChargerEff = &eff
+		v, a, ph := 235, 16, 1
+		det.ChargerVoltage = &v
+		det.ChargerCurrent = &a
+		det.ChargerPhases = &ph
 		return det, nil
 	}
 	return nil, nil

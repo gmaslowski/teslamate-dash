@@ -53,6 +53,10 @@ export type Activity = {
   maxKmh?: number
   effWhKm?: number
   peakKw?: number
+  cost?: number
+  outsideTemp?: number
+  ascent?: number
+  descent?: number
 }
 
 export type SeriesPoint = { t: string; speed: number; soc: number }
@@ -64,6 +68,16 @@ export type ActivityDetail = Activity & {
   avgKw?: number
   minKw?: number
   rangeAddedKm?: number
+  ratePerKwh?: number
+  energyUsed?: number
+  chargerEff?: number
+  chargerVoltage?: number
+  chargerCurrent?: number
+  chargerPhases?: number
+  fastCharger?: boolean
+  chargerBrand?: string
+  chargerType?: string
+  batteryHeater?: boolean
 }
 
 export type Window = { from?: string; to?: string }

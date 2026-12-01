@@ -75,24 +75,28 @@ type Sparklines struct {
 // with its point. Coords entries are [lng, lat, speed_kmh]. Numeric fields
 // stay metric; the frontend converts for display.
 type Activity struct {
-	ID       string      `json:"id"`
-	Kind     string      `json:"kind"`               // "drive" | "charge"
-	Category string      `json:"category,omitempty"` // "supercharger" | "home" | "destination"
-	Title    string      `json:"title"`
-	Sub      string      `json:"sub"`
-	Right    string      `json:"right"`
-	Date     time.Time   `json:"date"`
-	Km       float64     `json:"km,omitempty"`
-	Coords   [][]float64 `json:"coords,omitempty"`
-	Pt       []float64   `json:"pt,omitempty"`
-	DurMin   int         `json:"durMin"`
-	SocStart int         `json:"socStart"`
-	SocEnd   int         `json:"socEnd"`
-	KWh      float64     `json:"kWh"`
-	AvgKmh   float64     `json:"avgKmh,omitempty"`  // drives
-	MaxKmh   float64     `json:"maxKmh,omitempty"`  // drives
-	EffWhKm  float64     `json:"effWhKm,omitempty"` // drives
-	PeakKw   float64     `json:"peakKw,omitempty"`  // charges
+	ID          string      `json:"id"`
+	Kind        string      `json:"kind"`               // "drive" | "charge"
+	Category    string      `json:"category,omitempty"` // "supercharger" | "home" | "destination"
+	Title       string      `json:"title"`
+	Sub         string      `json:"sub"`
+	Right       string      `json:"right"`
+	Date        time.Time   `json:"date"`
+	Km          float64     `json:"km,omitempty"`
+	Coords      [][]float64 `json:"coords,omitempty"`
+	Pt          []float64   `json:"pt,omitempty"`
+	DurMin      int         `json:"durMin"`
+	SocStart    int         `json:"socStart"`
+	SocEnd      int         `json:"socEnd"`
+	KWh         float64     `json:"kWh"`
+	AvgKmh      float64     `json:"avgKmh,omitempty"`      // drives
+	MaxKmh      float64     `json:"maxKmh,omitempty"`      // drives
+	EffWhKm     float64     `json:"effWhKm,omitempty"`     // drives
+	PeakKw      float64     `json:"peakKw,omitempty"`      // charges
+	Cost        *float64    `json:"cost,omitempty"`        // charges
+	OutsideTemp *float64    `json:"outsideTemp,omitempty"` // drives & charges
+	Ascent      *float64    `json:"ascent,omitempty"`      // drives
+	Descent     *float64    `json:"descent,omitempty"`     // drives
 }
 
 // Detail is the activity-panel payload: the feed fields plus chart data.
@@ -101,10 +105,20 @@ type Detail struct {
 	// drives: speed + state of charge over the trip
 	Series []SeriesPoint `json:"series,omitempty"`
 	// charges: the charging curve and its aggregates
-	Curve        []CurvePoint `json:"curve,omitempty"`
-	AvgKw        float64      `json:"avgKw,omitempty"`
-	MinKw        float64      `json:"minKw,omitempty"`
-	RangeAddedKm float64      `json:"rangeAddedKm,omitempty"`
+	Curve          []CurvePoint `json:"curve,omitempty"`
+	AvgKw          float64      `json:"avgKw,omitempty"`
+	MinKw          float64      `json:"minKw,omitempty"`
+	RangeAddedKm   float64      `json:"rangeAddedKm,omitempty"`
+	RatePerKwh     *float64     `json:"ratePerKwh,omitempty"`
+	EnergyUsed     *float64     `json:"energyUsed,omitempty"`
+	ChargerEff     *float64     `json:"chargerEff,omitempty"`
+	ChargerVoltage *int         `json:"chargerVoltage,omitempty"`
+	ChargerCurrent *int         `json:"chargerCurrent,omitempty"`
+	ChargerPhases  *int         `json:"chargerPhases,omitempty"`
+	FastCharger    bool         `json:"fastCharger,omitempty"`
+	ChargerBrand   string       `json:"chargerBrand,omitempty"`
+	ChargerType    string       `json:"chargerType,omitempty"`
+	BatteryHeater  bool         `json:"batteryHeater,omitempty"`
 }
 
 type SeriesPoint struct {

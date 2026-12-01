@@ -60,7 +60,7 @@ export function loc(
   }
 
   const translationKey = lookupKey as keyof typeof en
-  const template = currentMessages[translationKey] ?? en[translationKey] ?? key
+  const template = (currentMessages as Partial<typeof en>)[translationKey] ?? en[translationKey] ?? key
   return template.replace(/{{(\w+)}}/g, (match, name: string) =>
     values[name] === undefined ? match : String(values[name]),
   )
