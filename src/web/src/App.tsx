@@ -39,7 +39,7 @@ export default function App() {
   const [cars, setCars] = useState<Car[]>([])
   const [carId, setCarId] = useState<number | null>(null)
 
-  const [range, setRange] = useState<RangeKey>('all')
+  const [range, setRange] = useState<RangeKey>('30d')
   const [applied, setApplied] = useState({ from: isoDay(daysAgo(18)), to: isoDay(new Date()) })
 
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
