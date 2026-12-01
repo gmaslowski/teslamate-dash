@@ -89,5 +89,16 @@
   "share": "Share",
   "durationHours": "{{hours}}h {{minutes}}m",
   "durationMinutes": "{{minutes}}m",
-  "footer": "Read-only dashboard for TeslaMate · Your data stays on your machine · Basemap tiles load from the configured tile server."
+  "footer": "Read-only dashboard for TeslaMate · Your data stays on your machine · Basemap tiles load from the configured tile server.",
+  "cost": "Cost",
+  "gridRate": "Rate",
+  "chargerEff": "Eff.",
+  "outsideTemp": "Outside",
+  "elevation": "Elevation",
+  "wallDrawn": "Wall Drawn",
+  "supply": "Supply",
+  "heated": "Heated",
+  "loss": "loss",
+  "net": "Net",
+  "regen": "regen"
 }
