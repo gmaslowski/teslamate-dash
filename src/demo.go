@@ -315,3 +315,21 @@ func (s *demoStore) Detail(ctx context.Context, id string) (*Detail, error) {
 }
 
 func round1(f float64) float64 { return math.Round(f*10) / 10 }
+
+func (d *demoStore) Standby(ctx context.Context, r Range) (StandbyDrain, error) {
+	return StandbyDrain{
+		ParkedHours:     630.0,
+		TotalKWh:        9.2,
+		TotalCost:       1.62,
+		HomeSleepHours:  625.0,
+		HomeSleepKWh:    8.0,
+		HomeSleepCost:   1.20,
+		AwaySentryHours: 5.0,
+		AwaySentryKWh:   1.2,
+		AwaySentryCost:  0.42,
+		AvgWatts:        14.6,
+		SessionsCount:   35,
+		HomeRate:        0.15,
+		AwayRate:        0.35,
+	}, nil
+}

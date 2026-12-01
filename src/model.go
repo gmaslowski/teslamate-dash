@@ -25,6 +25,22 @@ const maxTracePoints = 150
 
 // Store is the read-only data source. Both the live Postgres reader and the
 // demo generator implement it, so the HTTP layer never knows the difference.
+type StandbyDrain struct {
+	ParkedHours     float64 `json:"parked_hours"`
+	TotalKWh        float64 `json:"total_kwh"`
+	TotalCost       float64 `json:"total_cost"`
+	HomeSleepHours  float64 `json:"home_sleep_hours"`
+	HomeSleepKWh    float64 `json:"home_sleep_kwh"`
+	HomeSleepCost   float64 `json:"home_sleep_cost"`
+	AwaySentryHours float64 `json:"away_sentry_hours"`
+	AwaySentryKWh   float64 `json:"away_sentry_kwh"`
+	AwaySentryCost  float64 `json:"away_sentry_cost"`
+	AvgWatts        float64 `json:"avg_watts"`
+	SessionsCount   int     `json:"sessions_count"`
+	HomeRate        float64 `json:"home_rate"`
+	AwayRate        float64 `json:"away_rate"`
+}
+
 type Store interface {
 	Cars(ctx context.Context) ([]Car, error)
 	Summary(ctx context.Context, r Range) (Summary, error)
@@ -36,6 +52,7 @@ type Store interface {
 	Detail(ctx context.Context, id string) (*Detail, error)
 	// Featured returns activity ids the UI should preselect on a fresh load
 	// (no ?sel= in the URL). Empty outside demo mode.
+	Standby(ctx context.Context, r Range) (StandbyDrain, error)
 	Featured() []string
 }
 

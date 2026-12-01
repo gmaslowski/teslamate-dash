@@ -236,6 +236,8 @@ export default function App() {
             summary={summary}
             units={units}
             label={rangeLabel(range, applied.from, applied.to, activities)}
+            carId={carId}
+            win={applied}
           />
           <ActivityFeed
             activities={filtered}

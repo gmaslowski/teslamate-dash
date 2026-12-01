@@ -89,5 +89,14 @@
   "share": "Share",
   "durationHours": "{{hours}}h {{minutes}}m",
   "durationMinutes": "{{minutes}}m",
-  "footer": "Read-only dashboard for TeslaMate · Your data stays on your machine · Basemap tiles load from the configured tile server."
+  "footer": "Read-only dashboard for TeslaMate · Your data stays on your machine · Basemap tiles load from the configured tile server.",
+  "standby": "Standby",
+  "totalStandbyLoss": "Total Standby Loss",
+  "totalParkedTime": "Total Parked Time",
+  "avgDrainRate": "Average Drain Rate",
+  "homeSleep": "Home",
+  "awaySentry": "Away / Sentry",
+  "parkSessions": "park sessions",
+  "asleepAtHome": "at home",
+  "estimatedCost": "est. cost"
 }
