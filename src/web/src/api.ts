@@ -1,3 +1,19 @@
+export type StandbyDrain = {
+  parked_hours: number
+  total_kwh: number
+  total_cost: number
+  home_sleep_hours: number
+  home_sleep_kwh: number
+  home_sleep_cost: number
+  away_sentry_hours: number
+  away_sentry_kwh: number
+  away_sentry_cost: number
+  avg_watts: number
+  sessions_count: number
+  home_rate: number
+  away_rate: number
+}
+
 export type AppConfig = {
   title: string
   units: 'km' | 'mi'
@@ -91,4 +107,5 @@ export const api = {
   activities: (carId: number | null, win: Window, before?: string) =>
     get<Activity[]>(`/api/activities${query(carId, win, before ? { before } : {})}`),
   detail: (id: string) => get<ActivityDetail>(`/api/activities/${encodeURIComponent(id)}`),
+  standby: (carId: number | null, win: Window) => get<StandbyDrain>(`/api/standby${query(carId, win)}`),
 }

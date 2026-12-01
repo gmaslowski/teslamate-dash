@@ -67,6 +67,18 @@ func registerAPI(mux *http.ServeMux, s Store, cfg Config) {
 		respond(w, v, err)
 	})
 
+	mux.HandleFunc("/api/standby", func(w http.ResponseWriter, r *http.Request) {
+		if v, ok := cache.get(r.URL.RequestURI()); ok {
+			respond(w, v, nil)
+			return
+		}
+		v, err := s.Standby(r.Context(), parseRange(r))
+		if err == nil {
+			cache.put(r.URL.RequestURI(), v)
+		}
+		respond(w, v, err)
+	})
+
 	// Detail payload for one activity (drive series / charge curve).
 	mux.HandleFunc("GET /api/activities/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if v, ok := cache.get(r.URL.RequestURI()); ok {
