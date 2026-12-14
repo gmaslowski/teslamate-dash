@@ -55,6 +55,22 @@ go vet ./... && go build -o /dev/null ./src    # what CI runs (after the npm bui
 docker build -f docker/Dockerfile -t teslamate-dash . && docker run --rm -p 4001:4001 teslamate-dash
 ```
 
+## Local dev and verification
+
+- **Test DB:** a throwaway `postgres:16-alpine` container with a TeslaMate schema subset using the real column types (`numeric(8,6)` lat, `smallint` speed, `timestamp without time zone`), seeded with a few drives, positions and charges. It catches bugs demo mode cannot (SQL modulo thinning, `width_bucket` type resolution).
+- **Never the live TeslaMate DB:** no port-forward, no reading the `TC_DATABASE_*` credentials in `.env`. Running against live data (`TC_DEMO=false`) is Greg's own step.
+- **Verify the map UI:** headless Chrome `--headless=new --enable-unsafe-swiftshader --remote-debugging-port=9222`, driven over CDP from `node --experimental-websocket`; with swiftshader the WebGL canvas renders in `Page.captureScreenshot`. For assertions read the `window.__dash` hook (`routeFeatures, markers, visible, hasSelection`).
+- **SQL gotchas:** `end_date` is NULL for in-progress drives and charges, so use `COALESCE(end_date, start_date)`. `rn % GREATEST(1, n/d) = 1` never matches when the divisor is 1; use `(rn-1) % d = 0`. Simplify routes in 3D with speed as a scaled third dimension (`speedDegScale` in `model.go`), not pure geometry.
+- A stale dev binary may hold port 4001: `lsof -iTCP:4001`. ffmpeg on this Mac is broken; use Pillow for GIF work.
+
+## Release (only when Greg asks)
+
+A release is commit, push `main`, push an annotated `vX.Y.Z` tag (the Docker workflow builds the semver images), then `gh release create vX.Y.Z --title vX.Y.Z --notes-file ... --latest`. A tag alone is not a release. Notes: `## Headline`, a short user-facing paragraph or bullets, then `**Images:** ghcr.io/gmaslowski/teslamate-dash:X.Y.Z (linux/amd64, linux/arm64)`. Patch releases do not change the README's version examples.
+
+## Hosted demo
+
+https://demo.teslamate.maslowski.cloud runs in namespace `teslamate-dash-demo` on the home cluster with `TC_DEMO=on` and serves only the featured trip. Its manifest `demo-k8s.yaml` is untracked at the repo root (it holds the personal domain; never commit it). It pins the image tag: bump it on release and re-apply with `kubectl --context k8s-maslowski-cloud apply -f demo-k8s.yaml`, only with Greg's OK.
+
 ## Publish (do this yourself; Claude will not push or take tokens)
 
 ```bash
